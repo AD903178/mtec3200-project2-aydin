@@ -1,0 +1,11 @@
+# Progress
+
+## 2026-11-24
+
+- Added `lib/sample-data.ts` with three fictional DisasterReady records based on the PRD data model and the hurricane, flood, and severe-storm research themes.
+- Included location, weather-risk, alert, checklist, and provider-refresh fields with field-purpose comments.
+- Included completed and incomplete checklist items across the sample records, plus one fully prepared record.
+- Built Milestone 1 as a phone-first home screen with location entry, browser geolocation permission handling, a current hurricane alert, a nearby-risk summary, and refresh status.
+- Updated the Next.js layout metadata and global styles for the DisasterReady design, and preserved the confirmed location in local storage.
+- Reworked the UI to follow the supplied wireframe flow: welcome and location consent, local and international story rows, article detail with Go Back navigation, and a dismissible 30-second sample alert.
+- Used the existing shadcn Button component and added clear labels for illustrative sample data so it is not mistaken for live reporting or an official warning.
