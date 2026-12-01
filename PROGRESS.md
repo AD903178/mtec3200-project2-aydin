@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-12-01
+
+- Fixed desktop weather-story carousels so cards keep compact, consistent widths instead of stretching to fill the row when only a few stories are available.
+- Preserved the existing mobile-width swipe layout.
+
 ## 2026-11-24
 
 - Added `lib/sample-data.ts` with three fictional DisasterReady records based on the PRD data model and the hurricane, flood, and severe-storm research themes.
