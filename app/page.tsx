@@ -16,6 +16,7 @@ import {
 import {
   FormEvent,
   RefObject,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -88,12 +89,12 @@ function playAlertTone(audioContext: AudioContext | null): boolean {
     oscillator.frequency.setValueAtTime(880, now);
     oscillator.frequency.setValueAtTime(660, now + 0.22);
     gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(0.16, now + 0.03);
-    gain.gain.setValueAtTime(0.16, now + 0.14);
+    gain.gain.linearRampToValueAtTime(0.28, now + 0.03);
+    gain.gain.setValueAtTime(0.28, now + 0.14);
     gain.gain.linearRampToValueAtTime(0, now + 0.18);
     gain.gain.setValueAtTime(0, now + 0.24);
-    gain.gain.linearRampToValueAtTime(0.16, now + 0.27);
-    gain.gain.setValueAtTime(0.16, now + 0.38);
+    gain.gain.linearRampToValueAtTime(0.28, now + 0.27);
+    gain.gain.setValueAtTime(0.28, now + 0.38);
     gain.gain.linearRampToValueAtTime(0, now + 0.42);
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
@@ -400,6 +401,27 @@ export default function Home() {
   const internationalStoriesRef = useRef<HTMLDivElement>(null);
   const alertDialogRef = useRef<HTMLDialogElement>(null);
   const alertAudioContextRef = useRef<AudioContext | null>(null);
+  const alertSoundIntervalRef = useRef<number | null>(null);
+
+  const stopAlertSound = useCallback(() => {
+    if (alertSoundIntervalRef.current !== null) {
+      window.clearInterval(alertSoundIntervalRef.current);
+      alertSoundIntervalRef.current = null;
+    }
+  }, []);
+
+  const startAlertSound = useCallback(
+    (audioContext: AudioContext | null): boolean => {
+      stopAlertSound();
+      if (!playAlertTone(audioContext) || !audioContext) return false;
+
+      alertSoundIntervalRef.current = window.setInterval(() => {
+        if (!playAlertTone(audioContext)) stopAlertSound();
+      }, 600);
+      return true;
+    },
+    [stopAlertSound]
+  );
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -508,7 +530,7 @@ export default function Home() {
     const intervalId = window.setInterval(() => {
       setIsAlertOpen(true);
       setAlertTrigger((trigger) => trigger + 1);
-      if (!playAlertTone(alertAudioContextRef.current)) {
+      if (!startAlertSound(alertAudioContextRef.current)) {
         setAlertSoundMessage(
           "The alert appeared, but browser audio is unavailable. Use the Alert! button after interacting with the page to enable sound."
         );
@@ -516,23 +538,24 @@ export default function Home() {
     }, 60 * 1000);
 
     return () => window.clearInterval(intervalId);
-  }, [screen]);
+  }, [screen, startAlertSound]);
 
   useEffect(() => {
     const dialog = alertDialogRef.current;
+    if (!isAlertOpen) {
+      stopAlertSound();
+      if (dialog?.open) dialog.close();
+      return;
+    }
     if (!dialog) return;
 
-    if (isAlertOpen && !dialog.open) {
+    if (!dialog.open) {
       dialog.showModal();
-    } else if (!isAlertOpen && dialog.open) {
-      dialog.close();
     }
-
-    if (!isAlertOpen) return;
 
     const timeoutId = window.setTimeout(() => setIsAlertOpen(false), 15000);
     return () => window.clearTimeout(timeoutId);
-  }, [alertTrigger, isAlertOpen]);
+  }, [alertTrigger, isAlertOpen, stopAlertSound]);
 
   function prepareAlertSound(): Promise<AudioContext | null> {
     if (typeof window.AudioContext === "undefined") {
@@ -581,14 +604,14 @@ export default function Home() {
     setAlertTrigger((trigger) => trigger + 1);
 
     if (alertAudioContextRef.current?.state === "running") {
-      if (!playAlertTone(alertAudioContextRef.current)) {
+      if (!startAlertSound(alertAudioContextRef.current)) {
         setAlertSoundMessage("Alert sound could not be played.");
       }
       return;
     }
 
     void prepareAlertSound().then((audioContext) => {
-      if (audioContext && !playAlertTone(audioContext)) {
+      if (alertDialogRef.current?.open && !startAlertSound(audioContext)) {
         setAlertSoundMessage("Alert sound could not be played.");
       }
     });
@@ -854,7 +877,7 @@ export default function Home() {
             <p className="dialog-sample-note">
               Illustrative alert using sample data; not a live emergency warning.
               This popup repeats every minute while the feed is open and closes
-              after 15 seconds.
+              after 15 seconds. Its sound repeats until the popup closes.
             </p>
             {alertSoundMessage && (
               <p className="dialog-sample-note" role="status">
