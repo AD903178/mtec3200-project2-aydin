@@ -6,6 +6,7 @@
 - Expanded local hazard filters and international region filters while keeping existing sample stories accurately categorized.
 - Added clickable illustrative stories across local hazard types and international regions, with clear sample labels and non-live reporting disclaimers.
 - Connected automatic live-story checks to NOAA/NWS U.S. alerts and GDELT international news; new results append without replacing sample or previously loaded stories.
+- Added a repeating one-minute sample alert with a generated browser tone and a 15-second auto-close.
 
 ## 2026-12-01
 

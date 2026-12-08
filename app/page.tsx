@@ -76,6 +76,35 @@ function getCoordinates(location: string) {
   return { latitude, longitude };
 }
 
+function playAlertTone(audioContext: AudioContext | null): boolean {
+  if (!audioContext || audioContext.state !== "running") return false;
+
+  try {
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    const now = audioContext.currentTime;
+
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(880, now);
+    oscillator.frequency.setValueAtTime(660, now + 0.22);
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.03);
+    gain.gain.setValueAtTime(0.16, now + 0.14);
+    gain.gain.linearRampToValueAtTime(0, now + 0.18);
+    gain.gain.setValueAtTime(0, now + 0.24);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.27);
+    gain.gain.setValueAtTime(0.16, now + 0.38);
+    gain.gain.linearRampToValueAtTime(0, now + 0.42);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.45);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function getLocalStoryFilters(
   weatherType: DisasterReadyRecord["weatherRisk"]["type"]
 ): StoryFilter[] {
@@ -351,6 +380,8 @@ export default function Home() {
   const [locationDraft, setLocationDraft] = useState<string | null>(null);
   const [isEditingLocation, setIsEditingLocation] = useState(false);
   const [isAlertOpen, setIsAlertOpen] = useState(false);
+  const [alertTrigger, setAlertTrigger] = useState(0);
+  const [alertSoundMessage, setAlertSoundMessage] = useState("");
   const [liveLocalStories, setLiveLocalStories] = useState<Story[]>([]);
   const [liveInternationalStories, setLiveInternationalStories] = useState<
     Story[]
@@ -368,6 +399,7 @@ export default function Home() {
   const localStoriesRef = useRef<HTMLDivElement>(null);
   const internationalStoriesRef = useRef<HTMLDivElement>(null);
   const alertDialogRef = useRef<HTMLDialogElement>(null);
+  const alertAudioContextRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -471,6 +503,22 @@ export default function Home() {
   }, [refreshSequence, screen, storedLocation]);
 
   useEffect(() => {
+    if (screen !== "feed") return;
+
+    const intervalId = window.setInterval(() => {
+      setIsAlertOpen(true);
+      setAlertTrigger((trigger) => trigger + 1);
+      if (!playAlertTone(alertAudioContextRef.current)) {
+        setAlertSoundMessage(
+          "The alert appeared, but browser audio is unavailable. Use the Alert! button after interacting with the page to enable sound."
+        );
+      }
+    }, 60 * 1000);
+
+    return () => window.clearInterval(intervalId);
+  }, [screen]);
+
+  useEffect(() => {
     const dialog = alertDialogRef.current;
     if (!dialog) return;
 
@@ -482,9 +530,69 @@ export default function Home() {
 
     if (!isAlertOpen) return;
 
-    const timeoutId = window.setTimeout(() => setIsAlertOpen(false), 30000);
+    const timeoutId = window.setTimeout(() => setIsAlertOpen(false), 15000);
     return () => window.clearTimeout(timeoutId);
-  }, [isAlertOpen]);
+  }, [alertTrigger, isAlertOpen]);
+
+  function prepareAlertSound(): Promise<AudioContext | null> {
+    if (typeof window.AudioContext === "undefined") {
+      setAlertSoundMessage(
+        "Alert sound is not supported by this browser. The visual alert will still appear."
+      );
+      return Promise.resolve(null);
+    }
+
+    try {
+      let audioContext = alertAudioContextRef.current;
+      if (!audioContext || audioContext.state === "closed") {
+        audioContext = new window.AudioContext();
+        alertAudioContextRef.current = audioContext;
+      }
+
+      return audioContext
+        .resume()
+        .then(() => {
+          if (audioContext.state !== "running") {
+            setAlertSoundMessage(
+              "Browser audio is blocked. Check your browser or device sound settings."
+            );
+            return null;
+          }
+
+          setAlertSoundMessage("");
+          return audioContext;
+        })
+        .catch(() => {
+          setAlertSoundMessage(
+            "Browser audio is blocked. Check your browser or device sound settings."
+          );
+          return null;
+        });
+    } catch {
+      setAlertSoundMessage(
+        "Alert sound could not be enabled. The visual alert will still appear."
+      );
+      return Promise.resolve(null);
+    }
+  }
+
+  function openAlert() {
+    setIsAlertOpen(true);
+    setAlertTrigger((trigger) => trigger + 1);
+
+    if (alertAudioContextRef.current?.state === "running") {
+      if (!playAlertTone(alertAudioContextRef.current)) {
+        setAlertSoundMessage("Alert sound could not be played.");
+      }
+      return;
+    }
+
+    void prepareAlertSound().then((audioContext) => {
+      if (audioContext && !playAlertTone(audioContext)) {
+        setAlertSoundMessage("Alert sound could not be played.");
+      }
+    });
+  }
 
   function requestLocation() {
     if (!navigator.geolocation) {
@@ -511,11 +619,13 @@ export default function Home() {
   }
 
   function startExperience() {
+    void prepareAlertSound();
     setScreen("feed");
     requestLocation();
   }
 
   function openManualLocation() {
+    void prepareAlertSound();
     setScreen("feed");
     setIsEditingLocation(true);
     setLocationMessage("");
@@ -630,7 +740,7 @@ export default function Home() {
               )}
               <Button
                 className="alert-open-button"
-                onClick={() => setIsAlertOpen(true)}
+                onClick={openAlert}
                 aria-haspopup="dialog"
               >
                 <BellRing />
@@ -725,8 +835,8 @@ export default function Home() {
                 <X />
               </Button>
             </div>
-            <p className="eyebrow">Weather alert</p>
-            <h2 id="alert-title">A storm is approaching!</h2>
+            <p className="eyebrow">Sample weather alert</p>
+            <h2 id="alert-title">Sample: a storm is approaching</h2>
             <dl className="alert-facts">
               <div>
                 <dt>What kind of storm is this?</dt>
@@ -743,8 +853,14 @@ export default function Home() {
             </dl>
             <p className="dialog-sample-note">
               Illustrative alert using sample data; not a live emergency warning.
-              This alert closes automatically after 30 seconds.
+              This popup repeats every minute while the feed is open and closes
+              after 15 seconds.
             </p>
+            {alertSoundMessage && (
+              <p className="dialog-sample-note" role="status">
+                {alertSoundMessage}
+              </p>
+            )}
             <div className="dialog-actions">
               <Button variant="outline" onClick={() => setIsAlertOpen(false)}>
                 Close alert
