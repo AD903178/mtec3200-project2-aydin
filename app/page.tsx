@@ -422,7 +422,6 @@ export default function Home() {
             <StoryRow
               title="Weather News By You"
               stories={localStories}
-              filters={["Storms", "Floods"]}
               filters={[
                 "Storms",
                 "Hurricanes",
