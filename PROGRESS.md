@@ -4,6 +4,7 @@
 
 - Added independent topic and region filters to the local and international weather story sections, with empty states for categories that have no sample stories.
 - Expanded local hazard filters and international region filters while keeping existing sample stories accurately categorized.
+- Added clickable illustrative stories across local hazard types and international regions, with clear sample labels and non-live reporting disclaimers.
 
 ## 2026-12-01
 

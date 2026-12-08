@@ -75,15 +75,110 @@ const localStories: Story[] = sampleDisasterRecords.map((record) => ({
   record,
 }));
 
+const additionalLocalStories: Story[] = [
+  {
+    id: "sample-local-flood-riverbend",
+    title: "Sample: River levels rise after overnight rain",
+    summary:
+      "Illustrative scenario: persistent rain could raise streams and flood low roads. This is not a current forecast.",
+    location: "Riverbend, Pennsylvania",
+    label: "Illustrative sample",
+    filters: ["Floods"],
+  },
+  {
+    id: "sample-local-hurricane-coast",
+    title: "Sample: Coastal winds strengthen ahead of a storm",
+    summary:
+      "Illustrative scenario: a coastal storm could bring strong winds and heavy rain. Follow official local alerts for real conditions.",
+    location: "Coastal Hudson County, New Jersey",
+    label: "Illustrative sample",
+    filters: ["Storms", "Hurricanes"],
+  },
+  {
+    id: "sample-local-tornado-northfield",
+    title: "Sample: Severe storms bring a tornado risk",
+    summary:
+      "Illustrative scenario: a strong storm could produce dangerous winds. Check official alerts for current conditions.",
+    location: "Northfield, Virginia",
+    label: "Illustrative sample",
+    filters: ["Severe storms", "Tornadoes"],
+  },
+  {
+    id: "sample-local-wildfire-pineridge",
+    title: "Sample: Dry, windy weather raises wildfire concern",
+    summary:
+      "Illustrative scenario: dry, windy conditions could help fires spread. Check local fire guidance and official alerts for current conditions.",
+    location: "Pine Ridge (sample area)",
+    label: "Illustrative sample",
+    filters: ["Wildfires"],
+  },
+  {
+    id: "sample-local-heat-southvalley",
+    title: "Sample: A heat wave puts extra strain on the area",
+    summary:
+      "Illustrative scenario: several hot days could increase heat-related risks. Follow local health and weather guidance for current conditions.",
+    location: "South Valley (sample area)",
+    label: "Illustrative sample",
+    filters: ["Heat"],
+  },
+  {
+    id: "sample-local-winter-pineridge",
+    title: "Sample: Snow and ice could disrupt travel",
+    summary:
+      "Illustrative scenario: a winter system could make roads slippery and reduce visibility. Check official forecasts for current conditions.",
+    location: "Pine Ridge (sample area)",
+    label: "Illustrative sample",
+    filters: ["Winter weather"],
+  },
+];
+
+const localFeedStories = [...localStories, ...additionalLocalStories];
+
 const internationalStories: Story[] = [
   {
     id: "wireframe-international-rainstorm",
-    title: "Heavy rainstorm hits Italy, 2 people injured",
+    title: "Sample: Heavy rainstorm scenario in Italy",
     summary:
-      "This is an illustrative headline from the wireframe. Live international news is not connected in this prototype.",
+      "Illustrative scenario: heavy rain could cause localized flooding. This is not a current report.",
     location: "Italy",
-    label: "Sample headline",
+    label: "Illustrative sample",
     filters: ["Europe"],
+  },
+  {
+    id: "sample-international-asia",
+    title: "Sample: Heavy rain may affect hillside roads",
+    summary:
+      "Illustrative scenario in Asia: prolonged rain could raise flood and landslide concerns. This is not a current report.",
+    location: "Nepal",
+    label: "Illustrative sample",
+    filters: ["Asia"],
+  },
+  {
+    id: "sample-international-africa",
+    title: "Sample: Seasonal rains may raise river levels",
+    summary:
+      "Illustrative scenario in Africa: persistent rain could lead to localized flooding. This is not a current report.",
+    location: "Kenya",
+    label: "Illustrative sample",
+    filters: ["Africa"],
+  },
+  {
+    id: "sample-international-americas",
+    title: "Sample: Tropical storm brings heavy-rain scenario",
+    summary:
+      "Illustrative scenario in the Americas: a tropical system could bring heavy rain and strong winds. This is not a current report.",
+    location: "Caribbean",
+    label: "Illustrative sample",
+    filters: ["Americas"],
+  },
+  {
+    id: "sample-international-oceania",
+    title: "Sample: Coastal storm scenario for Pacific islands",
+    summary:
+      "Illustrative scenario in Oceania: a coastal storm could bring rough seas and heavy rain. This is not a current report.",
+    location: "Pacific Islands",
+    label: "Illustrative sample",
+    filters: ["Oceania"],
   },
 ];
 
@@ -114,12 +209,14 @@ function StoryRow({
   title,
   stories,
   filters,
+  section,
   scrollRef,
   onSelect,
 }: {
   title: string;
   stories: Story[];
   filters: StoryFilter[];
+  section: FeedSection;
   scrollRef: RefObject<HTMLDivElement | null>;
   onSelect: (story: Story) => void;
 }) {
@@ -198,7 +295,7 @@ function StoryRow({
                 onClick={() => onSelect(story)}
               >
                 <span className="story-art" aria-hidden="true">
-                  {story.record ? <CloudRain /> : <Globe2 />}
+                  {section === "local" ? <CloudRain /> : <Globe2 />}
                 </span>
                 <span className="story-card-copy">
                   <span className="story-label">{story.label}</span>
@@ -421,7 +518,7 @@ export default function Home() {
 
             <StoryRow
               title="Weather News By You"
-              stories={localStories}
+              stories={localFeedStories}
               filters={[
                 "Storms",
                 "Hurricanes",
@@ -432,6 +529,7 @@ export default function Home() {
                 "Heat",
                 "Winter weather",
               ]}
+              section="local"
               scrollRef={localStoriesRef}
               onSelect={(story) => openStory(story, "local")}
             />
@@ -439,13 +537,14 @@ export default function Home() {
               title="International Weather News"
               stories={internationalStories}
               filters={["Europe", "Asia", "Africa", "Americas", "Oceania"]}
+              section="international"
               scrollRef={internationalStoriesRef}
               onSelect={(story) => openStory(story, "international")}
             />
 
             <p className="sample-note">
-              Weather risk cards use fictional sample records. International news
-              is an illustrative wireframe headline, not a live feed.
+              All stories are illustrative samples, not live news, forecasts, or
+              official warnings.
             </p>
           </div>
 
@@ -560,8 +659,8 @@ export default function Home() {
                   </>
                 ) : (
                   <p className="sample-note">
-                    This example is included to match the supplied wireframe. It is
-                    not verified reporting.
+                    This is an illustrative sample story, not verified reporting
+                    or a live update.
                   </p>
                 )}
               </section>
