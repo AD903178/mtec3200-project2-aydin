@@ -2,22 +2,22 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Info, MessageCircle, RefreshCw, Send } from "lucide-react";
+import {
+  addDoc,
+  collection,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  Timestamp,
+} from "firebase/firestore";
 import { Button } from "../../components/ui/button";
+import { communityDatabase } from "../../lib/firebase";
 import { isCommunityPost, type CommunityPost } from "../../lib/community";
-import { ensureAnonymousSession } from "../../lib/firebase-session";
 
 const maximumTitleLength = 120;
 const maximumStoryLength = 2000;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function getResponseError(value: unknown) {
-  return isRecord(value) && typeof value.error === "string"
-    ? value.error
-    : null;
-}
 
 function formatPostDate(value: string) {
   const date = new Date(value);
@@ -40,24 +40,30 @@ export default function CommunityRoom() {
   const [successMessage, setSuccessMessage] = useState("");
 
   const fetchPosts = useCallback(async () => {
-    const response = await fetch("/api/community-posts", {
-      cache: "no-store",
-    });
-    const payload: unknown = await response.json();
-    if (!response.ok) {
-      throw new Error(
-        getResponseError(payload) ?? "Community stories could not be loaded."
-      );
-    }
-    if (!isRecord(payload) || !Array.isArray(payload.posts)) {
-      throw new Error("The community forum returned an unexpected response.");
-    }
+    const snapshot = await getDocs(
+      query(
+        collection(communityDatabase, "communityPosts"),
+        orderBy("createdAt", "desc"),
+        limit(50)
+      )
+    );
 
-    const validPosts = payload.posts.filter(isCommunityPost);
-    if (validPosts.length !== payload.posts.length) {
-      throw new Error("The community forum returned an unexpected response.");
-    }
-    return validPosts;
+    return snapshot.docs.map((document) => {
+      const data = document.data();
+      const createdAt = data.createdAt;
+      const post: unknown = {
+        id: document.id,
+        ...data,
+        createdAt: createdAt instanceof Timestamp
+          ? createdAt.toDate().toISOString()
+          : null,
+      };
+
+      if (!isCommunityPost(post)) {
+        throw new Error("A community story has invalid data.");
+      }
+      return post;
+    });
   }, []);
 
   useEffect(() => {
@@ -115,25 +121,20 @@ export default function CommunityRoom() {
 
     setIsSubmitting(true);
     try {
-      await ensureAnonymousSession();
-      const response = await fetch("/api/community-posts", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ title: trimmedTitle, story: trimmedStory }),
-      });
-      const payload: unknown = await response.json();
-      if (!response.ok) {
-        throw new Error(
-          getResponseError(payload) ?? "Your story could not be published."
-        );
-      }
-      if (!isRecord(payload) || !isCommunityPost(payload.post)) {
-        throw new Error("The community forum returned an unexpected response.");
-      }
-
-      const newPost = payload.post;
+      const document = await addDoc(
+        collection(communityDatabase, "communityPosts"),
+        {
+          title: trimmedTitle,
+          story: trimmedStory,
+          createdAt: serverTimestamp(),
+        }
+      );
+      const newPost: CommunityPost = {
+        id: document.id,
+        title: trimmedTitle,
+        story: trimmedStory,
+        createdAt: new Date().toISOString(),
+      };
       setPosts((currentPosts) =>
         [newPost, ...currentPosts].slice(0, 50)
       );
@@ -224,7 +225,7 @@ export default function CommunityRoom() {
               disabled={isSubmitting}
             >
               <Send aria-hidden="true" />
-              {isSubmitting ? "Checking and posting..." : "Post story"}
+              {isSubmitting ? "Posting story..." : "Post story"}
             </Button>
           </form>
 
@@ -262,7 +263,8 @@ export default function CommunityRoom() {
             <div className="community-load-error" role="alert">
               <p>{loadError}</p>
               <p>
-                Check that Firebase is configured and try refreshing the list.
+                Check that Firestore is enabled and its public read rules are
+                published, then try refreshing the list.
               </p>
             </div>
           ) : isLoading ? (

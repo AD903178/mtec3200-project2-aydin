@@ -76,17 +76,9 @@ Check out the [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Community Forum Setup
 
-The Community tab uses Firebase Authentication and Cloud Firestore. Posts publish immediately without automated moderation. Before using it:
+The Community tab uses Cloud Firestore. Visitors can post without signing in; posts publish immediately without automated moderation. Before using it:
 
-1. Create a Firebase project, enable Anonymous sign-in, and create a Cloud Firestore database.
-2. Set `FIREBASE_WEB_API_KEY` and `FIREBASE_SERVICE_ACCOUNT_KEY` in `.env.local` for local development and in the deployment environment for production. The service-account value must be the JSON contents of a Firebase service-account file; keep it private and never commit it.
-3. Deploy the restrictive Firestore rules in `firestore.rules` with `firebase deploy --only firestore:rules --project <firebase-project-id>`.
+1. Create a Cloud Firestore database in the Firebase project configured in `lib/firebase.ts`.
+2. Deploy the public-read and validated-create rules in `firestore.rules` using `firebase deploy --only firestore:rules --project disasterready-cab59`, or copy them into the Firestore Rules editor in the Firebase Console and publish them.
 
-Required environment variables:
-
-```text
-FIREBASE_WEB_API_KEY=
-FIREBASE_SERVICE_ACCOUNT_KEY=
-```
-
-The Firebase API key is used only by the server to create anonymous sessions. Firestore access is performed only by the server; the service-account key must remain server-only.
+The Firebase web configuration in `lib/firebase.ts` is public project configuration; Firestore rules control access. No service-account key or server environment variable is required. Posts are open to everyone, and there is no moderation or rate limiting, so consider abuse protections before exposing the forum broadly.
