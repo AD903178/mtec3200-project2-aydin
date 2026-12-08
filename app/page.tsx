@@ -10,6 +10,7 @@ import {
   CloudSun,
   Globe2,
   MapPin,
+  MessageCircle,
   RefreshCw,
   X,
 } from "lucide-react";
@@ -23,6 +24,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { DisasterReadyRecord, sampleDisasterRecords } from "../lib/sample-data";
+import CommunityRoom from "./community/community-room";
 import { isWeatherStoriesResponse } from "../lib/weather-news";
 import type {
   LiveStorySource,
@@ -35,6 +37,7 @@ const locationStorageKey = "disaster-ready-location";
 
 type Screen = "welcome" | "feed" | "article";
 type FeedSection = "local" | "international";
+type FeedTab = "weather" | "community";
 type Story = Omit<LiveWeatherStory, "sourceName" | "sourceUrl"> & {
   sourceName?: LiveStorySource;
   sourceUrl?: string;
@@ -375,6 +378,7 @@ function StoryRow({
 
 export default function Home() {
   const [screen, setScreen] = useState<Screen>("welcome");
+  const [activeTab, setActiveTab] = useState<FeedTab>("weather");
   const [selectedSection, setSelectedSection] = useState<FeedSection>("local");
   const [selectedStory, setSelectedStory] = useState<Story | null>(null);
   const [locationMessage, setLocationMessage] = useState("");
@@ -428,7 +432,7 @@ export default function Home() {
   }, [screen]);
 
   useEffect(() => {
-    if (screen !== "feed") return;
+    if (screen !== "feed" || activeTab !== "weather") return;
 
     let isActive = true;
     let requestInProgress = false;
@@ -522,10 +526,10 @@ export default function Home() {
       window.clearInterval(intervalId);
       controller.abort();
     };
-  }, [refreshSequence, screen, storedLocation]);
+  }, [activeTab, refreshSequence, screen, storedLocation]);
 
   useEffect(() => {
-    if (screen !== "feed") return;
+    if (screen !== "feed" || activeTab !== "weather") return;
 
     const intervalId = window.setInterval(() => {
       setIsAlertOpen(true);
@@ -538,7 +542,7 @@ export default function Home() {
     }, 60 * 1000);
 
     return () => window.clearInterval(intervalId);
-  }, [screen, startAlertSound]);
+  }, [activeTab, screen, startAlertSound]);
 
   useEffect(() => {
     const dialog = alertDialogRef.current;
@@ -732,6 +736,26 @@ export default function Home() {
               </span>
               <span>DisasterReady</span>
             </Link>
+            <nav className="feed-tabs" aria-label="Main sections">
+              <Button
+                className="feed-tab"
+                variant="ghost"
+                aria-current={activeTab === "weather" ? "page" : undefined}
+                onClick={() => setActiveTab("weather")}
+              >
+                <CloudRain aria-hidden="true" />
+                Weather news
+              </Button>
+              <Button
+                className="feed-tab"
+                variant="ghost"
+                aria-current={activeTab === "community" ? "page" : undefined}
+                onClick={() => setActiveTab("community")}
+              >
+                <MessageCircle aria-hidden="true" />
+                Community
+              </Button>
+            </nav>
             <div className="header-actions">
               {isEditingLocation ? (
                 <form className="location-edit-form" onSubmit={saveManualLocation}>
@@ -772,7 +796,8 @@ export default function Home() {
             </div>
           </header>
 
-          <div className="feed-content">
+          {activeTab === "weather" ? (
+            <div className="feed-content">
             <div className="feed-intro">
               <p className="eyebrow">Local updates &amp; weather stories</p>
               <h1>Weather News</h1>
@@ -780,7 +805,7 @@ export default function Home() {
                 Browse location-based NOAA/NWS alerts and international
                 weather-related news alongside the sample stories.
               </p>
-            </div>
+              </div>
 
             {locationMessage && (
               <p className="feed-message" role="status">
@@ -836,6 +861,9 @@ export default function Home() {
               sample stories are not live news or forecasts.
             </p>
           </div>
+          ) : (
+          <CommunityRoom />
+          )}
 
           <dialog
             className="alert-dialog"

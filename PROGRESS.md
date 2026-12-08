@@ -2,6 +2,9 @@
 
 ## 2026-12-08
 
+- Added a top-level Community tab with anonymous story posting and a shared Firestore feed.
+- Added Firebase configuration and restrictive Firestore rules, plus setup instructions for the required Firebase environment variables.
+- Removed third-party automated content screening; community stories now publish immediately.
 - Added independent topic and region filters to the local and international weather story sections, with empty states for categories that have no sample stories.
 - Expanded local hazard filters and international region filters while keeping existing sample stories accurately categorized.
 - Added clickable illustrative stories across local hazard types and international regions, with clear sample labels and non-live reporting disclaimers.

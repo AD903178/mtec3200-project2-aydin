@@ -73,3 +73,20 @@ npm start
 Build and deploy the app using the [Vercel Platform](https://vercel.com/new).
 
 Check out the [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Community Forum Setup
+
+The Community tab uses Firebase Authentication and Cloud Firestore. Posts publish immediately without automated moderation. Before using it:
+
+1. Create a Firebase project, enable Anonymous sign-in, and create a Cloud Firestore database.
+2. Set `FIREBASE_WEB_API_KEY` and `FIREBASE_SERVICE_ACCOUNT_KEY` in `.env.local` for local development and in the deployment environment for production. The service-account value must be the JSON contents of a Firebase service-account file; keep it private and never commit it.
+3. Deploy the restrictive Firestore rules in `firestore.rules` with `firebase deploy --only firestore:rules --project <firebase-project-id>`.
+
+Required environment variables:
+
+```text
+FIREBASE_WEB_API_KEY=
+FIREBASE_SERVICE_ACCOUNT_KEY=
+```
+
+The Firebase API key is used only by the server to create anonymous sessions. Firestore access is performed only by the server; the service-account key must remain server-only.
