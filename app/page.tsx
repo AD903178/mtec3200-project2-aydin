@@ -10,6 +10,7 @@ import {
   CloudSun,
   Globe2,
   MapPin,
+  RefreshCw,
   X,
 } from "lucide-react";
 import {
@@ -21,36 +22,59 @@ import {
   useSyncExternalStore,
 } from "react";
 import { DisasterReadyRecord, sampleDisasterRecords } from "../lib/sample-data";
+import { isWeatherStoriesResponse } from "../lib/weather-news";
+import type {
+  LiveStorySource,
+  LiveWeatherStory,
+  StoryFilter,
+} from "../lib/weather-news";
 
 const defaultLocation = sampleDisasterRecords[0].location.label;
 const locationStorageKey = "disaster-ready-location";
 
 type Screen = "welcome" | "feed" | "article";
 type FeedSection = "local" | "international";
-type StoryFilter =
-  | "Storms"
-  | "Hurricanes"
-  | "Floods"
-  | "Severe storms"
-  | "Tornadoes"
-  | "Wildfires"
-  | "Heat"
-  | "Winter weather"
-  | "Europe"
-  | "Asia"
-  | "Africa"
-  | "Americas"
-  | "Oceania";
-
-type Story = {
-  id: string;
-  title: string;
-  summary: string;
-  location: string;
-  label: string;
-  filters: StoryFilter[];
+type Story = Omit<LiveWeatherStory, "sourceName" | "sourceUrl"> & {
+  sourceName?: LiveStorySource;
+  sourceUrl?: string;
   record?: DisasterReadyRecord;
 };
+
+function appendNewStories(
+  existingStories: Story[],
+  newStories: LiveWeatherStory[]
+): Story[] {
+  const seenIds = new Set(existingStories.map((story) => story.id));
+  const unseenStories = newStories.filter((story) => {
+    if (seenIds.has(story.id)) return false;
+    seenIds.add(story.id);
+    return true;
+  });
+
+  return [...existingStories, ...unseenStories];
+}
+
+function getCoordinates(location: string) {
+  const match = location
+    .trim()
+    .match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
+  if (!match) return null;
+
+  const latitude = Number(match[1]);
+  const longitude = Number(match[2]);
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    return null;
+  }
+
+  return { latitude, longitude };
+}
 
 function getLocalStoryFilters(
   weatherType: DisasterReadyRecord["weatherRisk"]["type"]
@@ -298,7 +322,10 @@ function StoryRow({
                   {section === "local" ? <CloudRain /> : <Globe2 />}
                 </span>
                 <span className="story-card-copy">
-                  <span className="story-label">{story.label}</span>
+                  <span className="story-label">
+                    {story.sourceName ? `${story.sourceName} · ` : ""}
+                    {story.label}
+                  </span>
                   <span className="story-title">{story.title}</span>
                   <span className="story-location">{story.location}</span>
                 </span>
@@ -309,7 +336,7 @@ function StoryRow({
         </div>
       ) : (
         <p className="story-empty-state" role="status">
-          No sample stories for {selectedFilter} yet.
+          No stories for {selectedFilter} yet.
         </p>
       )}
     </section>
@@ -324,6 +351,15 @@ export default function Home() {
   const [locationDraft, setLocationDraft] = useState<string | null>(null);
   const [isEditingLocation, setIsEditingLocation] = useState(false);
   const [isAlertOpen, setIsAlertOpen] = useState(false);
+  const [liveLocalStories, setLiveLocalStories] = useState<Story[]>([]);
+  const [liveInternationalStories, setLiveInternationalStories] = useState<
+    Story[]
+  >([]);
+  const [isRefreshingStories, setIsRefreshingStories] = useState(false);
+  const [storyRefreshMessage, setStoryRefreshMessage] = useState(
+    "Live stories load when the feed opens and automatically refresh every 5 minutes."
+  );
+  const [refreshSequence, setRefreshSequence] = useState(0);
   const storedLocation = useSyncExternalStore(
     subscribeToLocation,
     getStoredLocation,
@@ -336,6 +372,103 @@ export default function Home() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [screen]);
+
+  useEffect(() => {
+    if (screen !== "feed") return;
+
+    let isActive = true;
+    let requestInProgress = false;
+    const controller = new AbortController();
+    const coordinates = getCoordinates(storedLocation);
+
+    async function refreshLiveStories() {
+      if (requestInProgress) return;
+      requestInProgress = true;
+      setIsRefreshingStories(true);
+      setStoryRefreshMessage("Checking NOAA/NWS and GDELT for new stories...");
+
+      try {
+        const query = new URLSearchParams();
+        if (coordinates) {
+          query.set("latitude", String(coordinates.latitude));
+          query.set("longitude", String(coordinates.longitude));
+        }
+
+        const queryString = query.size > 0 ? `?${query.toString()}` : "";
+        const response = await fetch(`/api/weather-stories${queryString}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          throw new Error(`The live-story service returned HTTP ${response.status}.`);
+        }
+
+        const payload: unknown = await response.json();
+        if (!isWeatherStoriesResponse(payload)) {
+          throw new Error("The live-story service returned an unexpected response.");
+        }
+        if (!isActive) return;
+
+        setLiveLocalStories((existing) =>
+          appendNewStories(existing, payload.localStories)
+        );
+        setLiveInternationalStories((existing) =>
+          appendNewStories(existing, payload.internationalStories)
+        );
+
+        const checkedAt = new Intl.DateTimeFormat("en-US", {
+          hour: "numeric",
+          minute: "2-digit",
+        }).format(new Date());
+        const sourceErrors = [
+          payload.errors.local && `NOAA/NWS: ${payload.errors.local}`,
+          payload.errors.international && `GDELT: ${payload.errors.international}`,
+        ].filter((message): message is string => Boolean(message));
+        const emptyFeedNotes = [
+          !payload.errors.local &&
+            payload.localStories.length === 0 &&
+            "No active NOAA/NWS alerts were found for this location.",
+          !payload.errors.international &&
+            payload.internationalStories.length === 0 &&
+            "No matching GDELT stories were returned.",
+        ].filter((message): message is string => Boolean(message));
+        const details = [...sourceErrors, ...emptyFeedNotes];
+
+        setStoryRefreshMessage(
+          `Checked at ${checkedAt}. ${
+            details.length > 0
+              ? `${details.join(" ")}`
+              : "Live results are up to date."
+          } Automatic checks repeat every 5 minutes; previously loaded and sample stories are kept.`
+        );
+      } catch (error) {
+        if (!isActive || controller.signal.aborted) return;
+
+        const detail =
+          error instanceof Error
+            ? error.message
+            : "The live-story service returned an unexpected error.";
+        setStoryRefreshMessage(
+          `Live stories could not be refreshed: ${detail} Previously loaded and sample stories are still shown.`
+        );
+      } finally {
+        requestInProgress = false;
+        if (isActive) setIsRefreshingStories(false);
+      }
+    }
+
+    void refreshLiveStories();
+    const intervalId = window.setInterval(
+      () => void refreshLiveStories(),
+      5 * 60 * 1000
+    );
+
+    return () => {
+      isActive = false;
+      window.clearInterval(intervalId);
+      controller.abort();
+    };
+  }, [refreshSequence, screen, storedLocation]);
 
   useEffect(() => {
     const dialog = alertDialogRef.current;
@@ -355,7 +488,9 @@ export default function Home() {
 
   function requestLocation() {
     if (!navigator.geolocation) {
-      setLocationMessage("Location sharing is unavailable. Enter your location instead.");
+      setLocationMessage(
+        "Location sharing is unavailable. Enter a location manually; live local alerts need coordinates."
+      );
       return;
     }
 
@@ -364,10 +499,12 @@ export default function Home() {
       ({ coords }) => {
         const coordinates = `${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)}`;
         saveLocation(coordinates);
-        setLocationMessage("Coordinates saved. The weather cards use illustrative sample data.");
+        setLocationMessage("Coordinates saved. Checking for live NOAA/NWS alerts.");
       },
       () => {
-        setLocationMessage("Location was not shared. You can enter a location manually.");
+        setLocationMessage(
+          "Location was not shared. You can enter a location manually; international news remains available."
+        );
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
     );
@@ -396,7 +533,9 @@ export default function Home() {
     saveLocation(nextLocation);
     setLocationDraft(null);
     setIsEditingLocation(false);
-    setLocationMessage("Location saved. The weather cards use illustrative sample data.");
+    setLocationMessage(
+      "Location saved. Enter latitude, longitude for live NOAA/NWS alerts; international news does not need your location."
+    );
   }
 
   function openStory(story: Story, section: FeedSection) {
@@ -505,8 +644,8 @@ export default function Home() {
               <p className="eyebrow">Local updates &amp; weather stories</p>
               <h1>Weather News</h1>
               <p>
-                Browse the latest sample stories for your area or explore the
-                international feed.
+                Browse location-based NOAA/NWS alerts and international
+                weather-related news alongside the sample stories.
               </p>
             </div>
 
@@ -516,9 +655,25 @@ export default function Home() {
               </p>
             )}
 
+            <div className="story-refresh-panel">
+              <p className="story-refresh-status" role="status" aria-live="polite">
+                {storyRefreshMessage}
+              </p>
+              <Button
+                className="story-refresh-button"
+                variant="outline"
+                size="sm"
+                disabled={isRefreshingStories}
+                onClick={() => setRefreshSequence((sequence) => sequence + 1)}
+              >
+                <RefreshCw aria-hidden="true" />
+                {isRefreshingStories ? "Refreshing..." : "Refresh stories"}
+              </Button>
+            </div>
+
             <StoryRow
               title="Weather News By You"
-              stories={localFeedStories}
+              stories={[...localFeedStories, ...liveLocalStories]}
               filters={[
                 "Storms",
                 "Hurricanes",
@@ -535,7 +690,7 @@ export default function Home() {
             />
             <StoryRow
               title="International Weather News"
-              stories={internationalStories}
+              stories={[...internationalStories, ...liveInternationalStories]}
               filters={["Europe", "Asia", "Africa", "Americas", "Oceania"]}
               section="international"
               scrollRef={internationalStoriesRef}
@@ -543,8 +698,9 @@ export default function Home() {
             />
 
             <p className="sample-note">
-              All stories are illustrative samples, not live news, forecasts, or
-              official warnings.
+              NOAA/NWS stories are official U.S. alerts. GDELT links to external
+              reporting and is not an official alert source. Clearly labeled
+              sample stories are not live news or forecasts.
             </p>
           </div>
 
@@ -635,7 +791,12 @@ export default function Home() {
                 <MapPin aria-hidden="true" />
                 {selectedStory.location}
               </span>
-              <span>{selectedStory.label}</span>
+              <span>
+                {selectedStory.sourceName
+                  ? `${selectedStory.sourceName} · `
+                  : ""}
+                {selectedStory.label}
+              </span>
             </div>
 
             <div className="article-layout">
@@ -656,6 +817,22 @@ export default function Home() {
                         minute: "2-digit",
                       }).format(new Date(selectedStory.record.weatherRisk.lastUpdated))}
                     </div>
+                  </>
+                ) : selectedStory.sourceUrl ? (
+                  <>
+                    <p className="sample-note">
+                      {selectedStory.sourceName === "NOAA/NWS"
+                        ? "This alert may have changed or expired since it was fetched. Confirm its current status with NOAA/NWS."
+                        : "This is an external news article, not official emergency guidance. Check local authorities for current instructions."}
+                    </p>
+                    <a
+                      className="article-source-link"
+                      href={selectedStory.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Read the original from {selectedStory.sourceName}
+                    </a>
                   </>
                 ) : (
                   <p className="sample-note">
