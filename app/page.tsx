@@ -27,6 +27,20 @@ const locationStorageKey = "disaster-ready-location";
 
 type Screen = "welcome" | "feed" | "article";
 type FeedSection = "local" | "international";
+type StoryFilter =
+  | "Storms"
+  | "Hurricanes"
+  | "Floods"
+  | "Severe storms"
+  | "Tornadoes"
+  | "Wildfires"
+  | "Heat"
+  | "Winter weather"
+  | "Europe"
+  | "Asia"
+  | "Africa"
+  | "Americas"
+  | "Oceania";
 
 type Story = {
   id: string;
@@ -34,8 +48,22 @@ type Story = {
   summary: string;
   location: string;
   label: string;
+  filters: StoryFilter[];
   record?: DisasterReadyRecord;
 };
+
+function getLocalStoryFilters(
+  weatherType: DisasterReadyRecord["weatherRisk"]["type"]
+): StoryFilter[] {
+  switch (weatherType) {
+    case "Hurricane":
+      return ["Storms", "Hurricanes"];
+    case "Flood":
+      return ["Floods"];
+    case "Severe storm":
+      return ["Storms", "Severe storms"];
+  }
+}
 
 const localStories: Story[] = sampleDisasterRecords.map((record) => ({
   id: record.id,
@@ -43,6 +71,7 @@ const localStories: Story[] = sampleDisasterRecords.map((record) => ({
   summary: record.weatherRisk.summary,
   location: record.alert.location,
   label: record.weatherRisk.type,
+  filters: getLocalStoryFilters(record.weatherRisk.type),
   record,
 }));
 
@@ -54,6 +83,7 @@ const internationalStories: Story[] = [
       "This is an illustrative headline from the wireframe. Live international news is not connected in this prototype.",
     location: "Italy",
     label: "Sample headline",
+    filters: ["Europe"],
   },
 ];
 
@@ -83,14 +113,26 @@ function saveLocation(location: string) {
 function StoryRow({
   title,
   stories,
+  filters,
   scrollRef,
   onSelect,
 }: {
   title: string;
   stories: Story[];
+  filters: StoryFilter[];
   scrollRef: RefObject<HTMLDivElement | null>;
   onSelect: (story: Story) => void;
 }) {
+  const [selectedFilter, setSelectedFilter] = useState<StoryFilter | null>(null);
+  const visibleStories = stories.filter(
+    (story) =>
+      selectedFilter === null || story.filters.includes(selectedFilter)
+  );
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ left: 0 });
+  }, [scrollRef, selectedFilter]);
+
   function scrollStories(direction: "back" | "forward") {
     scrollRef.current?.scrollBy({
       left: direction === "forward" ? 280 : -280,
@@ -107,7 +149,7 @@ function StoryRow({
             variant="outline"
             size="icon"
             aria-label={`Previous ${title.toLowerCase()}`}
-            disabled={stories.length < 2}
+            disabled={visibleStories.length < 2}
             onClick={() => scrollStories("back")}
           >
             <ArrowLeft />
@@ -116,7 +158,7 @@ function StoryRow({
             variant="outline"
             size="icon"
             aria-label={`Next ${title.toLowerCase()}`}
-            disabled={stories.length < 2}
+            disabled={visibleStories.length < 2}
             onClick={() => scrollStories("forward")}
           >
             <ArrowRight />
@@ -124,27 +166,55 @@ function StoryRow({
         </div>
       </div>
 
-      <div className="story-track" ref={scrollRef} role="list">
-        {stories.map((story) => (
-          <div className="story-track-item" key={story.id} role="listitem">
-            <Button
-              variant="outline"
-              className="story-card"
-              onClick={() => onSelect(story)}
-            >
-              <span className="story-art" aria-hidden="true">
-                {story.record ? <CloudRain /> : <Globe2 />}
-              </span>
-              <span className="story-card-copy">
-                <span className="story-label">{story.label}</span>
-                <span className="story-title">{story.title}</span>
-                <span className="story-location">{story.location}</span>
-              </span>
-              <ArrowRight className="story-card-arrow" aria-hidden="true" />
-            </Button>
-          </div>
+      <div className="story-filters" role="group" aria-label={`${title} filters`}>
+        <button
+          className="story-filter"
+          type="button"
+          aria-pressed={selectedFilter === null}
+          onClick={() => setSelectedFilter(null)}
+        >
+          All
+        </button>
+        {filters.map((filter) => (
+          <button
+            className="story-filter"
+            key={filter}
+            type="button"
+            aria-pressed={selectedFilter === filter}
+            onClick={() => setSelectedFilter(filter)}
+          >
+            {filter}
+          </button>
         ))}
       </div>
+
+      {visibleStories.length > 0 ? (
+        <div className="story-track" ref={scrollRef} role="list">
+          {visibleStories.map((story) => (
+            <div className="story-track-item" key={story.id} role="listitem">
+              <Button
+                variant="outline"
+                className="story-card"
+                onClick={() => onSelect(story)}
+              >
+                <span className="story-art" aria-hidden="true">
+                  {story.record ? <CloudRain /> : <Globe2 />}
+                </span>
+                <span className="story-card-copy">
+                  <span className="story-label">{story.label}</span>
+                  <span className="story-title">{story.title}</span>
+                  <span className="story-location">{story.location}</span>
+                </span>
+                <ArrowRight className="story-card-arrow" aria-hidden="true" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="story-empty-state" role="status">
+          No sample stories for {selectedFilter} yet.
+        </p>
+      )}
     </section>
   );
 }
@@ -352,12 +422,24 @@ export default function Home() {
             <StoryRow
               title="Weather News By You"
               stories={localStories}
+              filters={["Storms", "Floods"]}
+              filters={[
+                "Storms",
+                "Hurricanes",
+                "Floods",
+                "Severe storms",
+                "Tornadoes",
+                "Wildfires",
+                "Heat",
+                "Winter weather",
+              ]}
               scrollRef={localStoriesRef}
               onSelect={(story) => openStory(story, "local")}
             />
             <StoryRow
               title="International Weather News"
               stories={internationalStories}
+              filters={["Europe", "Asia", "Africa", "Americas", "Oceania"]}
               scrollRef={internationalStoriesRef}
               onSelect={(story) => openStory(story, "international")}
             />

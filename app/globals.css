@@ -357,6 +357,39 @@ input:focus-visible {
   letter-spacing: -0.02em;
 }
 
+.story-filters {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin-bottom: 14px;
+  padding: 2px 2px 5px;
+  scrollbar-color: #b7c8bd transparent;
+  scrollbar-width: thin;
+}
+
+.story-filter {
+  min-height: 44px;
+  flex: 0 0 auto;
+  padding: 7px 14px;
+  border: 1px solid #d2ded6;
+  border-radius: 999px;
+  background: #fff;
+  color: #315b4e;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.story-filter[aria-pressed="true"] {
+  border-color: #285d50;
+  background: #285d50;
+  color: #fff;
+}
+
+.story-filter:hover:not([aria-pressed="true"]) {
+  background: #f0f5f1;
+}
+
 .carousel-controls {
   display: flex;
   gap: 7px;
@@ -396,6 +429,13 @@ input:focus-visible {
 .story-track-item {
   min-width: 0;
   scroll-snap-align: start;
+}
+
+.story-empty-state {
+  margin: 0;
+  padding: 15px 2px;
+  color: var(--muted-foreground);
+  font-size: 14px;
 }
 
 .story-card {

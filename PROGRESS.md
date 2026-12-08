@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-12-08
+
+- Added independent topic and region filters to the local and international weather story sections, with empty states for categories that have no sample stories.
+- Expanded local hazard filters and international region filters while keeping existing sample stories accurately categorized.
+
 ## 2026-12-01
 
 - Fixed desktop weather-story carousels so cards keep compact, consistent widths instead of stretching to fill the row when only a few stories are available.
