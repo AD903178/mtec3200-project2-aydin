@@ -1,4 +1,5 @@
 # DisasterReady
+https://mtec3200-project2-aydin.vercel.app/
 
 DisasterReady is a phone-first web app that helps people in high-risk areas understand an approaching natural disaster and prepare with a clear, practical checklist.
 
